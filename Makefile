@@ -71,8 +71,8 @@ $(BIN)/license-header: Makefile
 
 $(BIN)/golangci-lint: Makefile
 	@mkdir -p $(@D)
-	go install github.com/golangci/golangci-lint/cmd/golangci-lint@v1.64.7
+	go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
 
 $(BIN)/checklocks: Makefile
 	@mkdir -p $(@D)
-	go install gvisor.dev/gvisor/tools/checklocks/cmd/checklocks@v0.0.0-20260108061738-2f5377660b6f
+	go install gvisor.dev/gvisor/tools/checklocks/cmd/checklocks@v0.0.0-20261223181055-7886481bdc2a

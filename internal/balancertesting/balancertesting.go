@@ -20,6 +20,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"reflect"
 	"sort"
@@ -218,9 +219,7 @@ func (p *FakeConnPool) SnapshotConns() conns.Set {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	snapshot := make(conns.Set, len(p.active))
-	for k, v := range p.active {
-		snapshot[k] = v
-	}
+	maps.Copy(snapshot, p.active)
 	return snapshot
 }
 
@@ -411,20 +410,6 @@ func (hc *FakeHealthChecker) UpdateHealthState(connection conn.Conn, state healt
 	}
 }
 
-func (hc *FakeHealthChecker) updateHealthState(connection conn.Conn, state health.State, removeTracker bool) health.Tracker {
-	hc.mu.Lock()
-	defer hc.mu.Unlock()
-	tracker := hc.trackers[connection]
-	if tracker == nil {
-		return nil
-	}
-	hc.conns[connection] = state
-	if removeTracker {
-		delete(hc.trackers, connection)
-	}
-	return tracker
-}
-
 // SetInitialState sets the state that new connections will be put into
 // in subsequent calls to New.
 func (hc *FakeHealthChecker) SetInitialState(state health.State) {
@@ -438,9 +423,7 @@ func (hc *FakeHealthChecker) SnapshotConns() ConnHealth {
 	hc.mu.Lock()
 	defer hc.mu.Unlock()
 	snapshot := ConnHealth{}
-	for k, v := range hc.conns {
-		snapshot[k] = v
-	}
+	maps.Copy(snapshot, hc.conns)
 	return snapshot
 }
 
@@ -517,6 +500,20 @@ func DeterministicReconciler(newAddrs []resolver.Address, removeConns []conn.Con
 		}
 		return removeConns[i].Address().HostPort < removeConns[j].Address().HostPort
 	})
+}
+
+func (hc *FakeHealthChecker) updateHealthState(connection conn.Conn, state health.State, removeTracker bool) health.Tracker {
+	hc.mu.Lock()
+	defer hc.mu.Unlock()
+	tracker := hc.trackers[connection]
+	if tracker == nil {
+		return nil
+	}
+	hc.conns[connection] = state
+	if removeTracker {
+		delete(hc.trackers, connection)
+	}
+	return tracker
 }
 
 type closerFunc func() error

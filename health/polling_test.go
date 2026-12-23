@@ -197,7 +197,7 @@ func (f fakeConnChan) Scheme() string {
 }
 
 func (f fakeConnChan) Address() resolver.Address {
-	return resolver.Address{HostPort: "::1"}
+	return resolver.Address{HostPort: "[::1]"}
 }
 
 func (f fakeConnChan) UpdateAttributes(_ attribute.Values) {}

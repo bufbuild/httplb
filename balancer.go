@@ -135,21 +135,6 @@ func (b *balancer) UpdateHealthState(connection conn.Conn, state health.State) {
 	b.newPickerLocked()
 }
 
-func (b *balancer) warmedUp(connection conn.Conn) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	info, ok := b.connInfo[connection]
-	if !ok {
-		// when closing, we may remove an entry from b.connInfo, but
-		// associated warm-up routine could still be running, so we
-		// may get a late arriving update that we can ignore
-		return
-	}
-	info.warm = true
-	b.connInfo[connection] = info
-	b.newPickerLocked()
-}
-
 func (b *balancer) OnResolve(addresses []resolver.Address) {
 	clone := make([]resolver.Address, len(addresses))
 	copy(clone, addresses)
@@ -174,6 +159,21 @@ func (b *balancer) Close() error {
 	// Don't return until everything is done.
 	<-b.closed
 	return b.closedErr
+}
+
+func (b *balancer) warmedUp(connection conn.Conn) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	info, ok := b.connInfo[connection]
+	if !ok {
+		// when closing, we may remove an entry from b.connInfo, but
+		// associated warm-up routine could still be running, so we
+		// may get a late arriving update that we can ignore
+		return
+	}
+	info.warm = true
+	b.connInfo[connection] = info
+	b.newPickerLocked()
 }
 
 func (b *balancer) start() {
@@ -540,7 +540,7 @@ func (c *connManager) recycleConns(connsToRecycle []conn.Conn) {
 		}
 		if !found {
 			// this connection has already been closed/removed
-			connsToRecycle[i] = nil
+			connsToRecycle[i] = nil //nolint:gosec // this is the current index
 			needToCompact = true
 		}
 	}
