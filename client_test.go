@@ -145,11 +145,9 @@ func TestNewClient_LoadBalancing(t *testing.T) {
 
 	var wg sync.WaitGroup
 	for range 30 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			sendGetRequest(t, ctx, client, "http://foo.com/foo", expectSuccess("got it!"))
-		}()
+		})
 	}
 	wg.Wait()
 	// Default picker is round-robin, which should have resulted in all 3 addresses
