@@ -152,6 +152,8 @@ func (s simpleTransport) NewRoundTripper(_, _ string, opts TransportConfig) Roun
 // Its implementation of RoundTrip delegates to a transportPool that
 // corresponds to the scheme + host:port in the request URL.
 type mainTransport struct {
+	// Set once in newTransport and never modified, so mu is not needed.
+	// +checklocksignore
 	rootCtx              context.Context //nolint:containedctx
 	cancel               context.CancelFunc
 	idleTransportTimeout time.Duration
