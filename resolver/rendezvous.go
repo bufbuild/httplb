@@ -142,13 +142,6 @@ func newAddressHeap(addrs []Address, key []byte, hash hash.Hash32) *addressHeap 
 	return addrHeap
 }
 
-func (h *addressHeap) rank(addr Address) uint32 {
-	h.hash.Reset()
-	_, _ = h.hash.Write(h.key)
-	_, _ = h.hash.Write([]byte(addr.HostPort))
-	return h.hash.Sum32()
-}
-
 func (h *addressHeap) Len() int { return len(h.addrs) }
 
 func (h *addressHeap) Less(i, j int) bool {
@@ -162,6 +155,13 @@ func (h *addressHeap) Swap(i, j int) {
 
 func (h *addressHeap) Push(any) { panic("Push should not be called") } //nolint:forbidigo // inaccessible code
 func (h *addressHeap) Pop() any { panic("Pop should not be called") }  //nolint:forbidigo // inaccessible code
+
+func (h *addressHeap) rank(addr Address) uint32 {
+	h.hash.Reset()
+	_, _ = h.hash.Write(h.key)
+	_, _ = h.hash.Write([]byte(addr.HostPort))
+	return h.hash.Sum32()
+}
 
 func randomKey() (string, error) {
 	data := [16]byte{}

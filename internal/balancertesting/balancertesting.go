@@ -411,20 +411,6 @@ func (hc *FakeHealthChecker) UpdateHealthState(connection conn.Conn, state healt
 	}
 }
 
-func (hc *FakeHealthChecker) updateHealthState(connection conn.Conn, state health.State, removeTracker bool) health.Tracker {
-	hc.mu.Lock()
-	defer hc.mu.Unlock()
-	tracker := hc.trackers[connection]
-	if tracker == nil {
-		return nil
-	}
-	hc.conns[connection] = state
-	if removeTracker {
-		delete(hc.trackers, connection)
-	}
-	return tracker
-}
-
 // SetInitialState sets the state that new connections will be put into
 // in subsequent calls to New.
 func (hc *FakeHealthChecker) SetInitialState(state health.State) {
@@ -517,6 +503,20 @@ func DeterministicReconciler(newAddrs []resolver.Address, removeConns []conn.Con
 		}
 		return removeConns[i].Address().HostPort < removeConns[j].Address().HostPort
 	})
+}
+
+func (hc *FakeHealthChecker) updateHealthState(connection conn.Conn, state health.State, removeTracker bool) health.Tracker {
+	hc.mu.Lock()
+	defer hc.mu.Unlock()
+	tracker := hc.trackers[connection]
+	if tracker == nil {
+		return nil
+	}
+	hc.conns[connection] = state
+	if removeTracker {
+		delete(hc.trackers, connection)
+	}
+	return tracker
 }
 
 type closerFunc func() error
