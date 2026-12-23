@@ -8,12 +8,14 @@ linters:
     - exhaustruct_v5
     - funlen
     - gocognit
+    - goconst
     - inamedparam
     - ireturn
     - lll
     - maintidx
     - mnd
     - nlreturn
+    - noinlineerr
     - nonamedreturns
     - testpackage
     - wrapcheck
