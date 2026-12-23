@@ -551,10 +551,7 @@ func (t *transportPool) RemoveConn(toRemove conn.Conn) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	// make copy of t.conns that has toRemove omitted
-	newLen := len(t.conns) - 1
-	if newLen < 0 {
-		newLen = 0
-	}
+	newLen := max(len(t.conns)-1, 0)
 	newConns := make([]*connection, 0, newLen)
 	found := false
 	for _, connection := range t.conns {
@@ -666,10 +663,7 @@ func (t *transportPool) connClosed(closedConn conn.Conn) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	// make copy of t.removedConns that has closedConn omitted
-	newLen := len(t.removedConns) - 1
-	if newLen < 0 {
-		newLen = 0
-	}
+	newLen := max(len(t.removedConns)-1, 0)
 	newRemovedConns := make([]*connection, 0, newLen)
 	for _, connection := range t.conns {
 		if connection == closedConn {

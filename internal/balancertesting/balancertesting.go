@@ -20,6 +20,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"reflect"
 	"sort"
@@ -218,9 +219,7 @@ func (p *FakeConnPool) SnapshotConns() conns.Set {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	snapshot := make(conns.Set, len(p.active))
-	for k, v := range p.active {
-		snapshot[k] = v
-	}
+	maps.Copy(snapshot, p.active)
 	return snapshot
 }
 
@@ -424,9 +423,7 @@ func (hc *FakeHealthChecker) SnapshotConns() ConnHealth {
 	hc.mu.Lock()
 	defer hc.mu.Unlock()
 	snapshot := ConnHealth{}
-	for k, v := range hc.conns {
-		snapshot[k] = v
-	}
+	maps.Copy(snapshot, hc.conns)
 	return snapshot
 }
 

@@ -540,7 +540,7 @@ func (c *connManager) recycleConns(connsToRecycle []conn.Conn) {
 		}
 		if !found {
 			// this connection has already been closed/removed
-			connsToRecycle[i] = nil
+			connsToRecycle[i] = nil //nolint:gosec // this is the current index
 			needToCompact = true
 		}
 	}

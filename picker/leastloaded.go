@@ -90,7 +90,7 @@ type leastLoadedConnItem struct {
 }
 
 // +checklocks:p.mu
-func (p *leastLoadedBase) pickLocked(nextTieBreak uint64) (conn conn.Conn, whenDone func(), _ error) { //nolint:unparam
+func (p *leastLoadedBase) pickLocked(nextTieBreak uint64) (conn conn.Conn, whenDone func(), _ error) {
 	entry := p.conns.acquire(nextTieBreak)
 	return entry.conn,
 		func() {
@@ -106,14 +106,14 @@ func (p *leastLoadedRoundRobin) Pick(*http.Request) (conn conn.Conn, whenDone fu
 	defer p.mu.Unlock()
 
 	p.counter++
-	return p.leastLoadedBase.pickLocked(p.counter)
+	return p.pickLocked(p.counter)
 }
 
 func (p *leastLoadedRandom) Pick(*http.Request) (conn conn.Conn, whenDone func(), err error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 
-	return p.leastLoadedBase.pickLocked(rand.Uint64()) //nolint:gosec // don't need crypto/rand here
+	return p.pickLocked(rand.Uint64()) //nolint:gosec // don't need crypto/rand here
 }
 
 func newConnHeap(allConns conn.Conns) *leastLoadedConnHeap {
