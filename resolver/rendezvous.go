@@ -94,6 +94,7 @@ func (s *rendezvousSubsetResolver) New(
 
 type rendezvousSubsetReceiver struct {
 	Receiver
+
 	key  []byte
 	k    int
 	hash hash.Hash32

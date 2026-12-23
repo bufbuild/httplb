@@ -70,6 +70,7 @@ type leastLoadedBase struct {
 
 type leastLoadedRoundRobin struct {
 	leastLoadedBase
+
 	// +checklocks:mu
 	counter uint64
 }

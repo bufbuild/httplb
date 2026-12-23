@@ -892,6 +892,7 @@ func (c *connection) close() {
 
 type hookReadCloser struct {
 	io.ReadCloser
+
 	hook func()
 
 	// +checkatomic
