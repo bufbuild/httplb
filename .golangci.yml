@@ -5,6 +5,7 @@ linters:
     - cyclop
     - depguard
     - exhaustruct
+    - exhaustruct_v5
     - funlen
     - gocognit
     - inamedparam
@@ -17,6 +18,7 @@ linters:
     - testpackage
     - wrapcheck
     - wsl
+    - wsl_v5
   settings:
     errcheck:
       check-type-assertions: true
