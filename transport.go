@@ -152,6 +152,8 @@ func (s simpleTransport) NewRoundTripper(_, _ string, opts TransportConfig) Roun
 // Its implementation of RoundTrip delegates to a transportPool that
 // corresponds to the scheme + host:port in the request URL.
 type mainTransport struct {
+	// Set once in newTransport and never modified, so mu is not needed.
+	// +checklocksignore
 	rootCtx              context.Context //nolint:containedctx
 	cancel               context.CancelFunc
 	idleTransportTimeout time.Duration
@@ -551,10 +553,7 @@ func (t *transportPool) RemoveConn(toRemove conn.Conn) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	// make copy of t.conns that has toRemove omitted
-	newLen := len(t.conns) - 1
-	if newLen < 0 {
-		newLen = 0
-	}
+	newLen := max(len(t.conns)-1, 0)
 	newConns := make([]*connection, 0, newLen)
 	found := false
 	for _, connection := range t.conns {
@@ -573,24 +572,6 @@ func (t *transportPool) RemoveConn(toRemove conn.Conn) bool {
 	t.removedConns = append(t.removedConns, c)
 	go c.close()
 	return true
-}
-
-func (t *transportPool) connClosed(closedConn conn.Conn) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	// make copy of t.removedConns that has closedConn omitted
-	newLen := len(t.removedConns) - 1
-	if newLen < 0 {
-		newLen = 0
-	}
-	newRemovedConns := make([]*connection, 0, newLen)
-	for _, connection := range t.conns {
-		if connection == closedConn {
-			continue
-		}
-		newRemovedConns = append(newRemovedConns, connection)
-	}
-	t.removedConns = newRemovedConns
 }
 
 func (t *transportPool) UpdatePicker(picker picker.Picker, isWarm bool) {
@@ -663,6 +644,38 @@ func (t *transportPool) RoundTrip(request *http.Request) (*http.Response, error)
 	})
 }
 
+func (t *transportPool) CloseIdleConnections() {
+	t.mu.RLock()
+	conns, alreadyClosed := t.conns, t.closed
+	t.mu.RUnlock()
+	if alreadyClosed {
+		return
+	}
+	for _, leafTransport := range conns {
+		type closeIdler interface {
+			CloseIdleConnections()
+		}
+		if closer, ok := leafTransport.conn.(closeIdler); ok {
+			closer.CloseIdleConnections()
+		}
+	}
+}
+
+func (t *transportPool) connClosed(closedConn conn.Conn) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	// make copy of t.removedConns that has closedConn omitted
+	newLen := max(len(t.removedConns)-1, 0)
+	newRemovedConns := make([]*connection, 0, newLen)
+	for _, connection := range t.conns {
+		if connection == closedConn {
+			continue
+		}
+		newRemovedConns = append(newRemovedConns, connection)
+	}
+	t.removedConns = newRemovedConns
+}
+
 func (t *transportPool) getConnection(request *http.Request) (conn.Conn, func(), error) {
 	pickerPtr := t.picker.Load()
 
@@ -729,23 +742,6 @@ func (t *transportPool) prewarm(ctx context.Context) error {
 			return err
 		}
 		t.warmCond.Wait()
-	}
-}
-
-func (t *transportPool) CloseIdleConnections() {
-	t.mu.RLock()
-	conns, alreadyClosed := t.conns, t.closed
-	t.mu.RUnlock()
-	if alreadyClosed {
-		return
-	}
-	for _, leafTransport := range conns {
-		type closeIdler interface {
-			CloseIdleConnections()
-		}
-		if closer, ok := leafTransport.conn.(closeIdler); ok {
-			closer.CloseIdleConnections()
-		}
 	}
 }
 
@@ -892,16 +888,11 @@ func (c *connection) close() {
 
 type hookReadCloser struct {
 	io.ReadCloser
+
 	hook func()
 
 	// +checkatomic
 	closed atomic.Bool
-}
-
-func (h *hookReadCloser) done() {
-	if h.closed.CompareAndSwap(false, true) {
-		h.hook()
-	}
 }
 
 func (h *hookReadCloser) Read(p []byte) (n int, err error) {
@@ -916,6 +907,12 @@ func (h *hookReadCloser) Close() error {
 	err := h.ReadCloser.Close()
 	h.done()
 	return err
+}
+
+func (h *hookReadCloser) done() {
+	if h.closed.CompareAndSwap(false, true) {
+		h.hook()
+	}
 }
 
 type hookReadWriteCloser struct {

@@ -51,6 +51,7 @@ var (
 // is not safe once the client is being used.
 type Client struct {
 	*http.Client
+
 	transport *mainTransport
 }
 

@@ -238,6 +238,7 @@ func verifyHeap(t *testing.T, heap *leastLoadedConnHeap, counts map[string]uint6
 
 type dummyConn struct {
 	conn.Conn
+
 	id string
 }
 

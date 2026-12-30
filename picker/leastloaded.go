@@ -70,6 +70,7 @@ type leastLoadedBase struct {
 
 type leastLoadedRoundRobin struct {
 	leastLoadedBase
+
 	// +checklocks:mu
 	counter uint64
 }
@@ -89,7 +90,7 @@ type leastLoadedConnItem struct {
 }
 
 // +checklocks:p.mu
-func (p *leastLoadedBase) pickLocked(nextTieBreak uint64) (conn conn.Conn, whenDone func(), _ error) { //nolint:unparam
+func (p *leastLoadedBase) pickLocked(nextTieBreak uint64) (conn conn.Conn, whenDone func(), _ error) {
 	entry := p.conns.acquire(nextTieBreak)
 	return entry.conn,
 		func() {
@@ -105,14 +106,14 @@ func (p *leastLoadedRoundRobin) Pick(*http.Request) (conn conn.Conn, whenDone fu
 	defer p.mu.Unlock()
 
 	p.counter++
-	return p.leastLoadedBase.pickLocked(p.counter)
+	return p.pickLocked(p.counter)
 }
 
 func (p *leastLoadedRandom) Pick(*http.Request) (conn conn.Conn, whenDone func(), err error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 
-	return p.leastLoadedBase.pickLocked(rand.Uint64()) //nolint:gosec // don't need crypto/rand here
+	return p.pickLocked(rand.Uint64()) //nolint:gosec // don't need crypto/rand here
 }
 
 func newConnHeap(allConns conn.Conns) *leastLoadedConnHeap {
@@ -126,6 +127,38 @@ func newConnHeap(allConns conn.Conns) *leastLoadedConnHeap {
 	}
 	heap.Init(&newHeap)
 	return &newHeap
+}
+
+func (h leastLoadedConnHeap) Len() int { return len(h) }
+
+func (h leastLoadedConnHeap) Less(i, j int) bool {
+	if h[i].load == h[j].load {
+		return h[i].tieBreak < h[j].tieBreak
+	}
+	return h[i].load < h[j].load
+}
+
+func (h leastLoadedConnHeap) Swap(i, j int) {
+	h[i], h[j] = h[j], h[i]
+	h[i].index = i
+	h[j].index = j
+}
+
+func (h *leastLoadedConnHeap) Push(x any) {
+	n := len(*h)
+	item := x.(*leastLoadedConnItem) //nolint:forcetypeassert,errcheck
+	item.index = n
+	*h = append(*h, item)
+}
+
+func (h *leastLoadedConnHeap) Pop() any {
+	old := *h
+	n := len(old)
+	item := old[n-1]
+	old[n-1] = nil
+	item.index = -1
+	*h = old[0 : n-1]
+	return item
 }
 
 func (h *leastLoadedConnHeap) update(allConns conn.Conns) {
@@ -196,36 +229,4 @@ func (h *leastLoadedConnHeap) release(entry *leastLoadedConnItem) {
 	if entry.index != -1 {
 		heap.Fix(h, entry.index)
 	}
-}
-
-func (h leastLoadedConnHeap) Len() int { return len(h) }
-
-func (h leastLoadedConnHeap) Less(i, j int) bool {
-	if h[i].load == h[j].load {
-		return h[i].tieBreak < h[j].tieBreak
-	}
-	return h[i].load < h[j].load
-}
-
-func (h leastLoadedConnHeap) Swap(i, j int) {
-	h[i], h[j] = h[j], h[i]
-	h[i].index = i
-	h[j].index = j
-}
-
-func (h *leastLoadedConnHeap) Push(x any) {
-	n := len(*h)
-	item := x.(*leastLoadedConnItem) //nolint:forcetypeassert,errcheck
-	item.index = n
-	*h = append(*h, item)
-}
-
-func (h *leastLoadedConnHeap) Pop() any {
-	old := *h
-	n := len(old)
-	item := old[n-1]
-	old[n-1] = nil
-	item.index = -1
-	*h = old[0 : n-1]
-	return item
 }

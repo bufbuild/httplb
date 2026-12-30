@@ -46,7 +46,7 @@ func TestAttributes(t *testing.T) {
 	// Attr key not set
 	value, ok = GetValue(attributes, testAttribute3)
 	assert.False(t, ok)
-	assert.Equal(t, "", value)
+	assert.Empty(t, value)
 }
 func TestAttributeKeysUniquePointers(t *testing.T) {
 	t.Parallel()

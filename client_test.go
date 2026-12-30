@@ -20,6 +20,7 @@ import (
 	"crypto/x509"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -144,11 +145,9 @@ func TestNewClient_LoadBalancing(t *testing.T) {
 
 	var wg sync.WaitGroup
 	for range 30 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			sendGetRequest(t, ctx, client, "http://foo.com/foo", expectSuccess("got it!"))
-		}()
+		})
 	}
 	wg.Wait()
 	// Default picker is round-robin, which should have resulted in all 3 addresses
@@ -183,7 +182,7 @@ func TestNewClient_TransportConfig(t *testing.T) {
 	addr2 := startServer(t, handler)
 	addr3 := startServer(t, handler)
 	var dialCount atomic.Int32
-	tlsConf := &tls.Config{ServerName: "example.com"} //nolint:gosec
+	tlsConf := &tls.Config{ServerName: "example.com"}
 	transportOption := WithTransport("http", transportFunc(func(scheme, target string, options TransportConfig) RoundTripperResult {
 		latestOptions.Store(target, options)
 		result := simpleTransport{}.NewRoundTripper(scheme, target, options)
@@ -489,7 +488,7 @@ func TestNewClient_TLS(t *testing.T) {
 	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write(([]byte)("success"))
 	}))
-	server.TLS = &tls.Config{Certificates: []tls.Certificate{cert}} //nolint:gosec
+	server.TLS = &tls.Config{Certificates: []tls.Certificate{cert}}
 	server.StartTLS()
 	defer server.Close()
 
@@ -499,7 +498,7 @@ func TestNewClient_TLS(t *testing.T) {
 	certpool := x509.NewCertPool()
 	certpool.AddCert(server.Certificate())
 	client := makeClient(t, ctx,
-		WithTLSConfig(&tls.Config{ //nolint:gosec
+		WithTLSConfig(&tls.Config{
 			RootCAs: certpool,
 		}, 0),
 		WithResolver(fakeResolver{map[string][]string{
@@ -634,7 +633,8 @@ func startProxy(t *testing.T) (string, *atomic.Int32) {
 				}()
 				_, _ = io.Copy(dst, src)
 			}
-			dstConn, err := net.DialTimeout("tcp", r.Host, 10*time.Second)
+			dialer := &net.Dialer{Timeout: 10 * time.Second}
+			dstConn, err := dialer.DialContext(r.Context(), "tcp", r.Host)
 			if err != nil {
 				http.Error(w, err.Error(), http.StatusBadGateway)
 				return
@@ -656,6 +656,7 @@ func startProxy(t *testing.T) (string, *atomic.Int32) {
 		}
 		// proxy the request
 		r.RequestURI = "" // can't be set in client requests
+		//nolint:gosec // test proxy must forward the request
 		resp, err := http.DefaultClient.Do(r)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadGateway)
@@ -665,9 +666,7 @@ func startProxy(t *testing.T) (string, *atomic.Int32) {
 			_ = resp.Body.Close()
 			http.DefaultClient.CloseIdleConnections()
 		}()
-		for k, v := range resp.Header {
-			w.Header()[k] = v
-		}
+		maps.Copy(w.Header(), resp.Header)
 		w.WriteHeader(resp.StatusCode)
 		_, _ = io.Copy(w, resp.Body)
 	})
