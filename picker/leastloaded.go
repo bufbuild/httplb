@@ -162,7 +162,7 @@ func (h *leastLoadedConnHeap) update(allConns conn.Conns) {
 		// better to fall through below and re-init.
 		if len(newMap) <= threshold {
 			for cn := range newMap {
-				h.Push(&leastLoadedConnItem{conn: cn})
+				heap.Push(h, &leastLoadedConnItem{conn: cn})
 			}
 			return
 		}
